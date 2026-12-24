@@ -1,0 +1,41 @@
+{
+  "columns": [
+    "Stream",
+    "Attribute",
+    "First",
+    "Second",
+    "Review"
+  ],
+  "rows": [
+    [
+      0,
+      "time_base",
+      "1/90000",
+      "1/60000",
+      "Mismatch"
+    ],
+    [
+      0,
+      "width",
+      1920,
+      1280,
+      "Mismatch"
+    ],
+    [
+      0,
+      "height",
+      1080,
+      720,
+      "Mismatch"
+    ],
+    [
+      1,
+      "sample_rate",
+      "48000",
+      "44100",
+      "Mismatch"
+    ]
+  ],
+  "summary": "4 differences · 2 vs 2 streams",
+  "file": null
+}

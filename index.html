@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>SpliceProbe · Offline tool</title>
+<meta name="description" content="Compare two ffprobe reports before joining videos. Spot mismatched streams, dimensions, audio layouts and time bases.">
+<style>
+*{box-sizing:border-box}
+:root{--accent:#7a3a80;--ink:#172635;--muted:#506074;--line:#dbe2e9;--tint:color-mix(in srgb,var(--accent) 8%,white)}
+body{margin:0;color:var(--ink);background:#f5f7f9;font:15px/1.55 system-ui,sans-serif}
+header{background:white;border-bottom:1px solid var(--line)}
+main,nav{width:min(1180px,93%);margin:auto}
+nav,.flex,section>div,footer,.buttons,label{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{padding:17px 0}strong{display:flex;align-items:center;gap:10px}
+nav strong{font-size:21px;letter-spacing:-.65px}svg{background:var(--accent);padding:7px;border-radius:10px}
+nav span,small,footer{font-size:13px;color:var(--muted)}
+nav span{background:var(--tint);color:var(--accent);padding:5px 12px;border-radius:20px;font-weight:600}
+.intro{margin:26px 0 21px}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,3vw,36px);line-height:1.22;letter-spacing:-1.1px;max-width:950px;text-wrap:balance}
+h2{font-size:18px;letter-spacing:-.35px}p{color:var(--muted);margin-top:10px;max-width:950px}
+section{background:white;border:1px solid var(--line);border-radius:15px;margin:15px 0;overflow:hidden;box-shadow:0 3px 6px #12253c03}
+section>div{padding:15px 20px}
+#inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px;padding-top:18px;padding-bottom:0}
+label{font-weight:620;margin-bottom:9px;overflow-wrap:anywhere}
+button,input,textarea{font:inherit;color:inherit;border-radius:8px;border:1px solid #ccd6e1;background:white;padding:8px 13px;max-width:100%}
+button{cursor:pointer;font-weight:600;font-size:14px}
+button:hover:not(:disabled){background:var(--tint);border-color:var(--accent)}
+button.primary{background:var(--accent);color:white;border-color:var(--accent);min-width:97px}
+button.primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.1)}
+button:disabled{opacity:.5;cursor:default}
+input{font-size:14px;min-width:0}
+label button,footer button,.foot button{font-size:13px;padding:5px 10px}
+textarea{resize:vertical;width:100%;display:block;height:141px;font:14px/1.48 Consolas,monospace;background:#f8fafc;white-space:pre;overflow:auto;tab-size:2;min-height:80px}
+#summary{color:var(--accent);font-size:17px;font-weight:650;overflow-wrap:anywhere}
+#result>div:first-child{background:var(--tint)}
+#grid{display:block;padding:0;overflow:auto;max-height:510px}
+table{width:100%;border-collapse:separate;border-spacing:0;text-align:left}
+th,td{border-top:1px solid #e7ecf1;padding:11px 19px;vertical-align:top;min-width:100px;max-width:390px;overflow-wrap:anywhere}
+th{position:sticky;top:0;background:#fbfcfd;font-size:13px;color:var(--muted)}
+td{font:14px/1.5 Consolas,monospace;white-space:pre-wrap}
+td:first-child{color:var(--accent);font-weight:600}tr:hover{background:#f8fafc}
+.foot{border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+#alert{background:#fff2df;color:#873d24;border-radius:10px;padding:13px;overflow-wrap:anywhere}
+footer{padding-bottom:28px;align-items:start}footer p{margin:0}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #619be6;outline-offset:2px}
+@media(max-width:620px){.buttons{gap:7px}section>div{padding:12px}#inputs{gap:12px}.intro{margin-top:18px}textarea{height:112px}th,td{padding:8px 10px}.buttons input{width:100%}nav strong{font-size:18px}}
+</style>
+</head><body>
+<header><nav><strong><svg width="34" height="34" viewBox="0 0 20 20" aria-hidden="true" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"><path d="M2 4h16M2 10h8M2 16h5M13 14l2 2 4-5"/></svg>SpliceProbe</strong><span>Runs offline</span></nav></header>
+<main>
+<div class="intro"><h1 id="title"></h1><p id="how"></p></div>
+<section><div id="inputs"></div>
+<div><small id="state" role="status">Example loaded</small><div class="buttons"><button id="clear">Clear</button><button id="demo">Load example</button><button class="primary" id="run">Run →</button></div></div></section>
+<p role="alert" id="alert" hidden></p>
+<section id="result" hidden>
+<div><h2 id="summary"></h2><div class="buttons"><input id="search" type="search" placeholder="Filter results" aria-label="Filter results"><button id="save">JSON ↓</button><button id="native" class="primary" hidden></button></div></div>
+<div id="grid"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+<div class="foot"><span id="range"></span><div class="buttons"><button id="prev">Previous</button><button id="next">Next</button></div></div>
+</section>
+<footer><p id="limits"></p><span>Media · MIT</span></footer></main>
+<script>
+'use strict';
+const info = {
+  name: 'SpliceProbe',
+  category: 'Media',
+  description:
+    'Compare two ffprobe reports before joining videos. Spot mismatched streams, dimensions, audio layouts and time bases.',
+  usage:
+    'Run ffprobe -v error -show_streams -show_data_hash sha256 -of json clip.mp4 for each clip. Load the reports in playback order. The comparison pairs streams by position.',
+  limit:
+    'Checks stream metadata and available extradata hashes. Frame rate differences are advisory. Matching metadata cannot guarantee a clean edit or timestamp continuity.',
+  labels: ['First clip JSON', 'Second clip JSON'],
+  sample: [
+    '{"streams":[{"codec_type":"video","codec_name":"h264","width":1920,"height":1080,"time_base":"1/90000"},{"codec_type":"audio","codec_name":"aac","sample_rate":"48000"}]}',
+    '{"streams":[{"codec_type":"video","codec_name":"h264","width":1280,"height":720,"time_base":"1/60000"},{"codec_type":"audio","codec_name":"aac","sample_rate":"44100"}]}',
+  ],
+};
+function object(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+function report(headers, rows, summary, file = null) {
+  summary = summary
+    .replace(
+      /(^| · )1 ((?:[a-z]+ )*?)([a-z]+)s\b/g,
+      (phrase, sep, prefix, stem) =>
+        sep + '1 ' + prefix + (stem === 'stretche' ? 'stretch' : stem),
+    )
+    .replace(/(^| · )1 need review$/, (_, sep) => sep + '1 needs review');
+  return { columns: headers.split('|'), rows, summary, file };
+}
+function required(obj, keys) {
+  for (const key of keys)
+    ensure(
+      object(obj) && Object.hasOwn(obj, key) && obj[key] != null && String(obj[key]).trim(),
+      'Missing ' + key,
+    );
+}
+function json(t) {
+  try {
+    return JSON.parse(t);
+  } catch {
+    throw Error('Invalid JSON. Check quotes, brackets and commas.');
+  }
+}
+function ensure(condition, message = 'Check the input format.') {
+  if (!condition) throw new Error(message);
+}
+function run(a, b) {
+  const clips = [a, b].map((s) => {
+    const streams = json(s)?.streams;
+    ensure(Array.isArray(streams) && streams.length, 'Expected a nonempty streams array.');
+    streams.forEach((x) => required(x, ['codec_type', 'codec_name']));
+    return streams;
+  });
+  const rows = [];
+  for (let i = 0; i < Math.max(...clips.map((c) => c.length)); i++) {
+    const [x, y] = clips.map((s) => s[i]);
+    if (!x || !y) {
+      rows.push([i, 'Stream', x?.codec_type ?? 'Absent', y?.codec_type ?? 'Absent', 'Layout']);
+      continue;
+    }
+    for (const k of [
+      'codec_type',
+      'codec_name',
+      'profile',
+      'extradata_hash',
+      'time_base',
+      'width',
+      'height',
+      'pix_fmt',
+      'sample_aspect_ratio',
+      'color_space',
+      'field_order',
+      'sample_rate',
+      'channels',
+      'channel_layout',
+      'sample_fmt',
+      'avg_frame_rate',
+    ]) {
+      const left = x[k] ?? '—',
+        right = y[k] ?? '—';
+      ensure(
+        ['number', 'string'].includes(typeof left) && ['number', 'string'].includes(typeof right),
+        'Invalid stream attribute.',
+      );
+      if (String(left) !== String(right))
+        rows.push([
+          i,
+          k,
+          left,
+          right,
+          k === 'avg_frame_rate'
+            ? 'Timing'
+            : left === '—' || right === '—'
+              ? 'Missing'
+              : 'Mismatch',
+        ]);
+    }
+  }
+  return report(
+    'Stream|Attribute|First|Second|Review',
+    rows,
+    rows.length + ' differences · ' + clips[0].length + ' vs ' + clips[1].length + ' streams',
+  );
+}
+function analyze(...inputs) {
+  ensureCount(inputs);
+  return run(...inputs.map((t) => t.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')));
+}
+function ensureCount(inputs) {
+  if (
+    inputs.length !== info.labels.length ||
+    inputs.some(
+      (t) => typeof t !== 'string' || !t.trim() || new TextEncoder().encode(t).length > 2097152,
+    )
+  )
+    throw new Error('Supply each input as nonempty UTF-8 text up to 2 MiB.');
+}
+if (typeof module !== 'undefined') module.exports = { analyze, info };
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, t) => {
+  const n = document.createElement(tag);
+  if (t !== undefined) n.textContent = t;
+  return n;
+};
+let data,
+  view = [],
+  start = 0;
+const size = 40;
+$('title').textContent = info.description;
+$('how').textContent = info.usage;
+$('limits').textContent = info.limit + ' · 2 MiB per input. Downloads include all results.';
+function invalidate(message) {
+  data = null;
+  view = [];
+  $('result').hidden = true;
+  $('alert').hidden = true;
+  $('state').textContent = message;
+}
+function warn(e) {
+  invalidate('Check your input');
+  $('alert').textContent = e.message;
+  $('alert').hidden = false;
+}
+const fields = info.labels.map((name, i) => {
+  const box = el('div'),
+    label = el('label', name),
+    open = el('button', 'Open file ↑'),
+    file = el('input'),
+    field = el('textarea');
+  let token = 0;
+  field.id = 'input' + i;
+  field.setAttribute('aria-label', name);
+  field.placeholder = name;
+  field.spellcheck = false;
+  field.oninput = () => {
+    token++;
+    invalidate('Inputs changed · Run to refresh');
+  };
+  file.hidden = true;
+  file.type = 'file';
+  open.onclick = (e) => {
+    e.preventDefault();
+    file.click();
+  };
+  async function read(f) {
+    const id = ++token;
+    invalidate('Reading input…');
+    try {
+      if (!f || f.size > 2097152) throw Error('Choose a UTF-8 file up to 2 MiB.');
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await f.arrayBuffer());
+      if (id === token) {
+        field.value = text;
+        field.oninput();
+      }
+    } catch (e) {
+      if (id === token) {
+        field.value = '';
+        warn(e);
+      }
+    }
+  }
+  file.onchange = () => {
+    if (file.files.length) read(file.files[0]);
+    file.value = '';
+  };
+  field.ondragover = (e) => e.preventDefault();
+  field.ondrop = (e) => {
+    e.preventDefault();
+    read(e.dataTransfer.files[0]);
+  };
+  label.append(open);
+  box.append(label, field, file);
+  $('inputs').append(box);
+  return field;
+});
+function draw() {
+  const body = $('rows');
+  body.replaceChildren();
+  for (const row of view.slice(start, start + size)) {
+    const tr = el('tr');
+    for (const cell of row) tr.append(el('td', cell ?? '—'));
+    body.append(tr);
+  }
+  $('range').textContent = view.length
+    ? start + 1 + '–' + Math.min(start + size, view.length) + ' of ' + view.length + ' rows'
+    : data.rows.length
+      ? 'No matching rows'
+      : 'No rows to display';
+  $('prev').disabled = !start;
+  $('next').disabled = start + size >= view.length;
+  $('grid').scrollTop = 0;
+}
+function filter() {
+  if (!data) return;
+  const q = $('search').value.toLowerCase();
+  view = q
+    ? data.rows.filter((r) => r.some((c) => String(c).toLowerCase().includes(q)))
+    : data.rows;
+  start = 0;
+  draw();
+}
+function calculate() {
+  try {
+    data = analyze(...fields.map((f) => f.value));
+    $('alert').hidden = true;
+    $('result').hidden = false;
+    $('summary').textContent = data.summary;
+    $('state').textContent = 'Complete · ' + data.rows.length + ' rows';
+    const tr = el('tr');
+    for (const h of data.columns) tr.append(el('th', h));
+    $('head').replaceChildren(tr);
+    $('search').value = '';
+    $('native').hidden = !data.file;
+    if (data.file) $('native').textContent = data.file.name + ' ↓';
+    filter();
+  } catch (e) {
+    warn(e);
+  }
+}
+function download(name, content) {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: 'application/octet-stream' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+$('save').onclick = () => download(info.name + '-report.json', JSON.stringify(data, null, 2));
+$('native').onclick = () => download(data.file.name, data.file.content);
+$('run').onclick = calculate;
+$('search').oninput = filter;
+$('prev').onclick = () => {
+  start -= size;
+  draw();
+};
+$('next').onclick = () => {
+  start += size;
+  draw();
+};
+$('demo').onclick = () => {
+  fields.forEach((f, i) => {
+    f.value = info.sample[i];
+    f.oninput();
+  });
+  calculate();
+  $('state').textContent = 'Sample data · Replace it to try your own';
+};
+$('clear').onclick = () => {
+  for (const f of fields) {
+    f.value = '';
+    f.oninput();
+  }
+  invalidate('Ready for input');
+  fields[0].focus();
+};
+$('demo').click();
+
+</script>
+</body></html>
+
+<!--
+MIT License
+
+Copyright (c) 2026 SpliceProbe contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->

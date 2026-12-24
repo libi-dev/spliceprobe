@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>SpliceProbe · Offline tool</title>
+<meta name="description" content="Compare two ffprobe reports before joining videos. Spot mismatched streams, dimensions, audio layouts and time bases.">
+<style>
+*{box-sizing:border-box}
+:root{--accent:#7a3a80;--ink:#172635;--muted:#506074;--line:#dbe2e9;--tint:color-mix(in srgb,var(--accent) 8%,white)}
+body{margin:0;color:var(--ink);background:#f5f7f9;font:15px/1.55 system-ui,sans-serif}
+header{background:white;border-bottom:1px solid var(--line)}
+main,nav{width:min(1180px,93%);margin:auto}
+nav,.flex,section>div,footer,.buttons,label{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{padding:17px 0}strong{display:flex;align-items:center;gap:10px}
+nav strong{font-size:21px;letter-spacing:-.65px}svg{background:var(--accent);padding:7px;border-radius:10px}
+nav span,small,footer{font-size:13px;color:var(--muted)}
+nav span{background:var(--tint);color:var(--accent);padding:5px 12px;border-radius:20px;font-weight:600}
+.intro{margin:26px 0 21px}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,3vw,36px);line-height:1.22;letter-spacing:-1.1px;max-width:950px;text-wrap:balance}
+h2{font-size:18px;letter-spacing:-.35px}p{color:var(--muted);margin-top:10px;max-width:950px}
+section{background:white;border:1px solid var(--line);border-radius:15px;margin:15px 0;overflow:hidden;box-shadow:0 3px 6px #12253c03}
+section>div{padding:15px 20px}
+#inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px;padding-top:18px;padding-bottom:0}
+label{font-weight:620;margin-bottom:9px;overflow-wrap:anywhere}
+button,input,textarea{font:inherit;color:inherit;border-radius:8px;border:1px solid #ccd6e1;background:white;padding:8px 13px;max-width:100%}
+button{cursor:pointer;font-weight:600;font-size:14px}
+button:hover:not(:disabled){background:var(--tint);border-color:var(--accent)}
+button.primary{background:var(--accent);color:white;border-color:var(--accent);min-width:97px}
+button.primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.1)}
+button:disabled{opacity:.5;cursor:default}
+input{font-size:14px;min-width:0}
+label button,footer button,.foot button{font-size:13px;padding:5px 10px}
+textarea{resize:vertical;width:100%;display:block;height:141px;font:14px/1.48 Consolas,monospace;background:#f8fafc;white-space:pre;overflow:auto;tab-size:2;min-height:80px}
+#summary{color:var(--accent);font-size:17px;font-weight:650;overflow-wrap:anywhere}
+#result>div:first-child{background:var(--tint)}
+#grid{display:block;padding:0;overflow:auto;max-height:510px}
+table{width:100%;border-collapse:separate;border-spacing:0;text-align:left}
+th,td{border-top:1px solid #e7ecf1;padding:11px 19px;vertical-align:top;min-width:100px;max-width:390px;overflow-wrap:anywhere}
+th{position:sticky;top:0;background:#fbfcfd;font-size:13px;color:var(--muted)}
+td{font:14px/1.5 Consolas,monospace;white-space:pre-wrap}
+td:first-child{color:var(--accent);font-weight:600}tr:hover{background:#f8fafc}
+.foot{border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+#alert{background:#fff2df;color:#873d24;border-radius:10px;padding:13px;overflow-wrap:anywhere}
+footer{padding-bottom:28px;align-items:start}footer p{margin:0}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #619be6;outline-offset:2px}
+@media(max-width:620px){.buttons{gap:7px}section>div{padding:12px}#inputs{gap:12px}.intro{margin-top:18px}textarea{height:112px}th,td{padding:8px 10px}.buttons input{width:100%}nav strong{font-size:18px}}
+</style>
+</head><body>
+<header><nav><strong><svg width="34" height="34" viewBox="0 0 20 20" aria-hidden="true" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"><path d="M2 4h16M2 10h8M2 16h5M13 14l2 2 4-5"/></svg>SpliceProbe</strong><span>Runs offline</span></nav></header>
+<main>
+<div class="intro"><h1 id="title"></h1><p id="how"></p></div>
+<section><div id="inputs"></div>
+<div><small id="state" role="status">Example loaded</small><div class="buttons"><button id="clear">Clear</button><button id="demo">Load example</button><button class="primary" id="run">Run →</button></div></div></section>
+<p role="alert" id="alert" hidden></p>
+<section id="result" hidden>
+<div><h2 id="summary"></h2><div class="buttons"><input id="search" type="search" placeholder="Filter results" aria-label="Filter results"><button id="save">JSON ↓</button><button id="native" class="primary" hidden></button></div></div>
+<div id="grid"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+<div class="foot"><span id="range"></span><div class="buttons"><button id="prev">Previous</button><button id="next">Next</button></div></div>
+</section>
+<footer><p id="limits"></p><span>Media · MIT</span></footer></main>
+<!-- APP -->
+</body></html>
