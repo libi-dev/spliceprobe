@@ -50,4 +50,4 @@ Each input must be nonempty UTF-8 text up to 2 MiB. Review reports before sharin
 
 ## Contributing
 
-The implementation is in [core.cjs](core.cjs). Add a synthetic case to [test.cjs](test.cjs) when changing behavior. Run node build.cjs after editing the engine, viewer or template to regenerate index.html. Developed with Codex and released under the [MIT license](LICENSE).
+The implementation is in [core.cjs](core.cjs). Add a synthetic case to [test.cjs](test.cjs) when changing behavior. Run node build.cjs after editing the engine, viewer or template to regenerate index.html. Released under the [MIT license](LICENSE).
