@@ -1,53 +1,88 @@
 # SpliceProbe
 
-Compare two ffprobe reports before joining videos. Spot mismatched streams, dimensions, audio layouts and time bases.
+**Compare two clips before you join them with FFmpeg.** See missing audio, reordered tracks, codec changes and timing differences side by side. Open one offline HTML file or run the Node.js CLI.
 
-**Offline browser app · Node.js CLI · MIT**
+[**Try the interactive demo**](https://libi-dev.github.io/spliceprobe/) · [Download the offline viewer](https://github.com/libi-dev/spliceprobe/releases/latest/download/SpliceProbe.html) · [Download the CLI](https://github.com/libi-dev/spliceprobe/releases/latest/download/SpliceProbe-cli.zip)
 
-![Sample input and results in SpliceProbe](docs/preview.png)
+[![Checks](https://github.com/libi-dev/spliceprobe/actions/workflows/checks.yml/badge.svg)](https://github.com/libi-dev/spliceprobe/actions/workflows/checks.yml) · [MIT license](LICENSE) · [Releases](https://github.com/libi-dev/spliceprobe/releases)
 
-## Try it locally
+[![SpliceProbe showing four comparisons, including a missing audio track and reordered streams](docs/demo.gif)](https://libi-dev.github.io/spliceprobe/)
 
-Open [index.html](index.html) from the extracted source, or download that one HTML file and open it in a modern browser. The sample runs on load. Replace the example using the file picker or paste your own text, then select **Run**. All processing stays on your device.
+## Both clips say H.264 and AAC. Why check anything else?
 
-Run ffprobe -v error -show_streams -show_data_hash sha256 -of json clip.mp4 for each clip. Load the reports in playback order. The comparison pairs streams by position.
+In the [first example](https://libi-dev.github.io/spliceprobe/), both clips have H.264 video and stereo AAC audio. The table highlights five differences.
 
-### Example
+| Stream | Field | Clip A | Clip B |
+| --- | --- | ---: | ---: |
+| Video | Width | 1920 | 1280 |
+| Video | Height | 1080 | 720 |
+| Video | Time base | 1/90000 | 1/60000 |
+| Audio | Sample rate | 48000 Hz | 44100 Hz |
+| Audio | Time base | 1/48000 | 1/44100 |
 
-- [First clip JSON](examples/input-1.txt)
-- [Second clip JSON](examples/input-2.txt)
+FFmpeg's [concat demuxer](https://ffmpeg.org/ffmpeg-formats.html#concat) expects matching streams, codecs and time bases. Stream copy won't resize the second clip or resample its audio. Spotting these differences early helps you decide whether to normalize the clips before joining them.
 
-The example produces **4 differences · 2 vs 2 streams**. [Inspect the full JSON result](examples/result.json).
+Try **Missing audio**, then **Reordered tracks**. The second example has audio in both clips, but at different positions. You can try all four examples without installing FFmpeg.
 
-| Stream | Attribute | First | Second | Review |
-| --- | --- | --- | --- | --- |
-| 0 | time_base | 1/90000 | 1/60000 | Mismatch |
-| 0 | width | 1920 | 1280 | Mismatch |
-| 0 | height | 1080 | 720 | Mismatch |
-| 1 | sample_rate | 48000 | 44100 | Mismatch |
+[First sample](examples/input-1.txt) · [Second sample](examples/input-2.txt) · [Expected JSON](examples/result.json) · [Static screenshot](docs/preview.png)
+
+## Compare your clips
+
+1. Use [ffprobe](https://ffmpeg.org/ffprobe.html) from your FFmpeg installation to create two local JSON reports. Run these commands in the directory containing your clips.
+
+   ```sh
+   ffprobe -v error -show_streams -show_data_hash sha256 -of json -o clip-a.json clip-a.mp4
+   ffprobe -v error -show_streams -show_data_hash sha256 -of json -o clip-b.json clip-b.mp4
+   ```
+
+2. [Open SpliceProbe](https://libi-dev.github.io/spliceprobe/) or save [SpliceProbe.html](https://github.com/libi-dev/spliceprobe/releases/latest/download/SpliceProbe.html) and open it offline. Expand **Open or paste your own ffprobe JSON**. Select the two reports in playback order and click **Compare reports**.
+3. Review stream layout first. Search for a field such as `sample_rate` or `time_base`. **Export JSON** saves the full comparison even when a filter is active.
+
+The viewer processes JSON locally. It never needs your video files. Use UTF-8 reports up to 2 MiB each. Source reports can include private tags and filenames. Review them before sharing.
 
 ## Command line
 
-Node.js 20 or later. No install step or runtime packages. From the project folder run
+Extract the [CLI ZIP](https://github.com/libi-dev/spliceprobe/releases/latest/download/SpliceProbe-cli.zip) or clone this repository. Run from the extracted directory with Node.js 20 or later. No package installation is required.
 
-~~~sh
+```sh
 node cli.cjs --demo
 node cli.cjs examples/input-1.txt examples/input-2.txt
+node cli.cjs --check clip-a.json clip-b.json > comparison.json
+```
+
+Use `-` for one report on standard input. For example, with `clip-a.json` already saved, you can inspect the next clip in a shell pipeline.
+
+```sh
+ffprobe -v error -show_streams -show_data_hash sha256 -of json clip-b.mp4 | node cli.cjs --check clip-a.json -
+```
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Comparison completed. With `--check`, no differences or core field gaps were detected. |
+| 1 | `--check` found differences, including timing advisories, or incomplete core fields. |
+| 2 | Invalid arguments, unreadable input or an invalid report. |
+
+## Read the results
+
+- **Layout** means a stream is absent or the two stream types differ at the same position. SpliceProbe compares array positions starting at zero. It does not remap tracks by language or stream ID.
+- **Mismatch** means both reports provide different values. Checks include codec, profile, level, time base, codec configuration hash, video dimensions, pixel format, aspect ratio, field order, color metadata, audio sample rate, channels, layout and sample format.
+- **Timing** highlights a difference in average frame rate. Equivalent ratios such as `30/1` and `60/2` compare equally.
+- **Missing** means a compared field is available in only one report. When both omit the time base, video dimensions or pixel format, or audio sample rate or channel count, the viewer warns and the JSON lists those fields in `gaps`. Each stream needs a codec name and type.
+
+**A metadata match cannot guarantee a clean edit.** Optional values absent from both reports are skipped. Codec extradata hashes describe configuration, not video content. The tool doesn't decode packets, inspect keyframes, check timestamp continuity or modify media. Play across the edit point to confirm the result.
+
+## Development
+
+```sh
 node --test test.cjs
-~~~
+node build.cjs
+python tests/ffmpeg.py
+python -m pip install playwright==1.61.0
+python tests/browser.py
+```
 
-The default output is JSON. Replace one input path with a single dash to read standard input. Invalid inputs return exit code 2.
+The [integration test](tests/ffmpeg.py) generates three short test clips with FFmpeg and libx264. It compares real ffprobe output, joins the matching pair with stream copy, and checks the resulting frame count and audio stream. The [browser test](tests/browser.py) runs with Chrome offline. The build regenerates both HTML files and the example reports.
 
-## Behavior to verify
+Found a report SpliceProbe interprets incorrectly? [Share a minimal example](https://github.com/libi-dev/spliceprobe/issues/new?template=report.md) with invented metadata and the expected result.
 
-Equivalent input yields no differences. See the [regression test](test.cjs) for an executable example.
-
-## Limits
-
-Checks stream metadata and available extradata hashes. Frame rate differences are advisory. Matching metadata cannot guarantee a clean edit or timestamp continuity.
-
-Each input must be nonempty UTF-8 text up to 2 MiB. Review reports before sharing because they may contain your data. The result table shows one page at a time. Downloads contain the full output regardless of filtering.
-
-## Contributing
-
-The implementation is in [core.cjs](core.cjs). Add a synthetic case to [test.cjs](test.cjs) when changing behavior. Run node build.cjs after editing the engine, viewer or template to regenerate index.html. Released under the [MIT license](LICENSE).
+[MIT](LICENSE)

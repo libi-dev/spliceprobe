@@ -1,7 +1,7 @@
 {
   "name": "spliceprobe",
   "version": "0.1.0",
-  "description": "Compare two ffprobe reports before joining videos. Spot mismatched streams, dimensions, audio layouts and time bases.",
+  "description": "Compare ffprobe JSON before joining videos with FFmpeg. Spot missing streams, codec changes, resolution mismatches and audio differences in an offline viewer or Node.js CLI.",
   "private": true,
   "license": "MIT",
   "main": "core.cjs",
@@ -11,11 +11,20 @@
   "keywords": [
     "ffmpeg",
     "ffprobe",
-    "video",
+    "video-processing",
+    "video-editing",
+    "video-tools",
+    "stream-copy",
     "concat",
-    "javascript",
+    "video-codec",
+    "audio-processing",
+    "media-tools",
+    "command-line",
     "cli",
-    "offline"
+    "nodejs",
+    "javascript",
+    "offline-first",
+    "developer-tools"
   ],
   "scripts": {
     "test": "node --test test.cjs",

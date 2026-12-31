@@ -1,0 +1,36 @@
+name: Checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Test stream comparison and CLI exit codes
+        run: node --test test.cjs
+      - name: Rebuild the viewer and sample report
+        run: node build.cjs
+      - name: Check generated files
+        run: git diff --exit-code -- index.html docs/index.html examples/
+      - name: Test the offline viewer in Chrome
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install playwright==1.61.0
+          .venv/bin/python tests/browser.py
+      - name: Generate clips and check FFmpeg stream copy
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v ffprobe || ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          python3 tests/ffmpeg.py

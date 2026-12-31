@@ -1,46 +1,40 @@
 #!/usr/bin/env node
 'use strict';
 const fs = require('node:fs');
-const { analyze, info } = require('./core.cjs');
-function read(path) {
-  if (path !== '-' && fs.statSync(path).size > 2097152) throw Error('Limit each input to 2 MiB.');
-  const buf = fs.readFileSync(path === '-' ? 0 : path);
-  if (buf.length > 2097152) throw Error('Limit each input to 2 MiB.');
-  return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+const { analyze, info, limit } = require('./core.cjs');
+
+function read(file) {
+  const buf = Buffer.alloc(limit + 1);
+  const fd = file==='-' ? 0 : fs.openSync(file, 'r');
+  let used = 0;
+  try {
+    while (used < buf.length) {
+      const n=fs.readSync(fd, buf, used, buf.length - used, null);
+      if (!n) break;
+      used += n;
+    }
+  } finally { if (file!=='-') fs.closeSync(fd); }
+  if (used > limit) throw Error('Limit each report to 2 MiB.');
+  return new TextDecoder('utf-8', {fatal:true}).decode(buf.subarray(0,used));
 }
 function main(args) {
-  const demo = args.includes('--demo'),
-    exportFile = args.includes('--export');
+  const usage='node cli.cjs [--check] (--demo | first.json second.json)';
   if (args.includes('--help') || args.includes('-h')) {
-    console.log(
-      info.name +
-        ' · ' +
-        info.description +
-        '\n\nnode cli.cjs [--export] (--demo | ' +
-        info.labels.map((_, i) => 'input' + (i + 1)).join(' ') +
-        ')\nInputs in order: ' +
-        info.labels.join(' / ') +
-        '\nUse - once for stdin. Default output is JSON.\n' +
-        info.usage +
-        '\n' +
-        info.limit,
-    );
+    console.log([info.description,usage,'Use - for one report on stdin. Output is JSON.',
+      '--check exits 1 for differences or incomplete core fields. Bad input exits 2.',
+      info.usage,info.limit].join('\n'));
     return;
   }
-  const paths = args.filter((x) => x !== '--demo' && x !== '--export');
-  if (
-    paths.length !== (demo ? 0 : info.labels.length) ||
-    paths.filter((x) => x === '-').length > 1
-  )
-    throw Error('Incorrect inputs. Run node cli.cjs --help for usage.');
-  const result = analyze(...(demo ? info.sample : paths.map(read)));
-  if (exportFile && !result.file)
-    throw Error('This report has no additional file. Omit --export for JSON.');
-  process.stdout.write(exportFile ? result.file.content : JSON.stringify(result, null, 2) + '\n');
+  const paths=args.filter(x=>x!=='--check');
+  const demo=paths.length===1 && paths[0]==='--demo';
+  if (!demo && (paths.length!==2 || paths.some(p=>p.startsWith('--')) || paths.every(p=>p==='-')))
+    throw Error(usage);
+  const report=analyze(...(demo ? info.sample : paths.map(read)));
+  process.stdout.write(JSON.stringify(report,null,2)+'\n');
+  if (args.includes('--check') && (report.rows.length || report.gaps.length)) process.exitCode=1;
 }
-try {
-  main(process.argv.slice(2));
-} catch (e) {
-  console.error(info.name + ': ' + String(e.message).replace(/[\0-\x1f\x7f-\x9f]/g, ' '));
-  process.exitCode = 2;
+try { main(process.argv.slice(2)); }
+catch (err) {
+  console.error(info.name+': '+err.message.replace(/[\0-\x1f\x7f-\x9f]/g,' '));
+  process.exitCode=2;
 }

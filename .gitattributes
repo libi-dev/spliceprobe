@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.png binary
 index.html linguist-generated=true
+*.gif binary
+docs/index.html linguist-generated=true

@@ -2,8 +2,8 @@
   "columns": [
     "Stream",
     "Attribute",
-    "First",
-    "Second",
+    "Clip A",
+    "Clip B",
     "Review"
   ],
   "rows": [
@@ -30,12 +30,23 @@
     ],
     [
       1,
+      "time_base",
+      "1/48000",
+      "1/44100",
+      "Mismatch"
+    ],
+    [
+      1,
       "sample_rate",
       "48000",
       "44100",
       "Mismatch"
     ]
   ],
-  "summary": "4 differences · 2 vs 2 streams",
-  "file": null
+  "summary": "5 differences · 2 vs 2 streams",
+  "counts": [
+    2,
+    2
+  ],
+  "gaps": []
 }
